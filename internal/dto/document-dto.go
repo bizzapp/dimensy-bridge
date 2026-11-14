@@ -38,6 +38,8 @@ type PsreDocumentSignRequest struct {
 	UserID            *string                    `json:"userId,omitempty"`
 	CompanyID         *string                    `json:"companyId,omitempty"`
 	Positions         []PsreDocumentSignPosition `json:"positions" binding:"required,min=1,dive"`
+	// Certificate re-key document, only used by PSrE to tag its logs
+	IsRekey bool `json:"isRekey,omitempty"`
 }
 
 type PsreDocumentRetryProcess struct {
@@ -64,6 +66,8 @@ type PsreDocumentProcessSignRequest struct {
 	DocumentOrGroupID string `json:"documentOrGroupId" binding:"required"`
 	Otp               string `json:"otp" binding:"required"`
 	IP                string `json:"ip" binding:"required,ip"` // validasi IP otomatis
+	// Certificate re-key document, only used by PSrE to tag its logs
+	IsRekey bool `json:"isRekey,omitempty"`
 }
 
 // PsreDocumentStampRequest untuk request digital stamp
@@ -73,6 +77,8 @@ type PsreDocumentStampRequest struct {
 	CompanyID         uuid.UUID                   `json:"companyId" binding:"required"`
 	UserID            uuid.UUID                   `json:"userId" binding:"required"`
 	Positions         []PsreDocumentStampPosition `json:"positions" binding:"required,dive"`
+	// Certificate re-key document, only used by PSrE to tag its logs
+	IsRekey bool `json:"isRekey,omitempty"`
 }
 
 // PsreDocumentStampPosition mendefinisikan posisi tanda tangan/stempel dalam dokumen
@@ -93,6 +99,8 @@ type PsreDocumentProcessStampRequest struct {
 	DocumentOrGroupID uuid.UUID `json:"documentOrGroupId" binding:"required"`
 	Otp               string    `json:"otp" binding:"required"`
 	IP                string    `json:"ip" binding:"required,ip"` // validasi IP otomatis
+	// Certificate re-key document, only used by PSrE to tag its logs
+	IsRekey bool `json:"isRekey,omitempty"`
 }
 
 // PsreDocumentOtpSignRequest untuk request OTP untuk signing

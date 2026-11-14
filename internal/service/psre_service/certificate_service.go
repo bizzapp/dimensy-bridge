@@ -27,6 +27,7 @@ type CertificateService interface {
 	DownloadPublicKeys(token string, params map[string]string) ([]byte, int, error)
 	EjbcaCount(token string) ([]byte, int, error)
 	Rekey(token, externalID string, req *dto.RekeyCertificateDto) ([]byte, int, error)
+	RejectRekey(token, externalID string, req *dto.RejectRekeyCertificateDto) ([]byte, int, error)
 	RetryProcess(token, externalID string, req *dto.CertificateRetryProcessRequest) ([]byte, int, error)
 }
 
@@ -495,6 +496,46 @@ func (s *certificateService) Rekey(token, externalID string, req *dto.RekeyCerti
 		}
 		if err := json.Unmarshal(data, &resp); err != nil {
 			return fmt.Errorf("failed to parse psre response: %w", err)
+		}
+
+		return nil
+	})
+
+	if txErr != nil {
+		if respBody != nil {
+			return respBody, status, txErr
+		}
+		return nil, http.StatusBadRequest, txErr
+	}
+
+	return respBody, status, nil
+}
+
+func (s *certificateService) RejectRekey(token, externalID string, req *dto.RejectRekeyCertificateDto) ([]byte, int, error) {
+	var (
+		respBody []byte
+		status   int
+	)
+
+	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+		// Get client info
+		_, err := s.clientSvc.GetClientByExternalId(externalID)
+		if err != nil {
+			message := fmt.Sprintf("Unauthorized: %v", err)
+			respBody = utils.ResponseError(message, 400)
+			status = 400
+			return fmt.Errorf("unauthorized client: %w", err)
+		}
+
+		// Call PSrE API
+		data, psreStatus, err := utils.PsreRequest("POST", "/certificate/rekey/reject", req, token, nil)
+		respBody, status = data, psreStatus
+		if err != nil {
+			return fmt.Errorf("failed call psre api: %w", err)
+		}
+
+		if psreStatus >= 400 {
+			return fmt.Errorf("PSrE returned HTTP %d: %s", psreStatus, string(data))
 		}
 
 		return nil
