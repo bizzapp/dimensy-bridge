@@ -73,6 +73,14 @@ type RekeyCertificateDto struct {
 	CallbackURL   string `json:"callbackUrl" binding:"required,url"`
 }
 
+// RejectRekeyCertificateDto records a re-key rejected by admin RA / document verification (no new certificate is issued)
+type RejectRekeyCertificateDto struct {
+	DocumentID    string `json:"documentId" binding:"required"`
+	CertificateID string `json:"certificateId" binding:"required"`
+	RejectedBy    string `json:"rejectedBy" binding:"required,oneof=ADMIN_RA VERIFY_DOCUMENT"`
+	Reason        string `json:"reason" binding:"required"`
+}
+
 type CertificateRetryProcessRequest struct {
 	SignatureID string `json:"signatureId" binding:"required"`
 }
