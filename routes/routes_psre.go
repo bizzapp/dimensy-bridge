@@ -93,6 +93,7 @@ func SetupPsreRoutes(api *gin.RouterGroup, deps *config.AppDependencies, rl *mid
 		document.Use(middleware.JWEIPWhitelistWithClientPsreMiddleware(deps.ClientIPWhitelistRepo, deps.ClientPsreRepo)) // Strict IP whitelist
 		document.POST("/upload", deps.PsreClientDocumentHdl.Upload)
 		document.POST("/upload-bulk", deps.PsreClientDocumentHdl.UploadBulk)
+		document.POST("/rekey", deps.PsreClientDocumentHdl.CreateRekeyDocument)
 		document.POST("/request-sign", deps.PsreClientDocumentHdl.RequestSign)
 		document.POST("/proccess-sign", deps.PsreClientDocumentHdl.ProcessSign)
 		document.POST("/request-stamp", deps.PsreClientDocumentHdl.RequestStamp)

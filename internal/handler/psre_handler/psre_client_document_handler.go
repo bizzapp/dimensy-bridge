@@ -41,6 +41,23 @@ func (h *PsreClientDocumentHandler) Upload(c *gin.Context) {
 	c.Data(status, "application/json", respBody)
 }
 
+func (h *PsreClientDocumentHandler) CreateRekeyDocument(c *gin.Context) {
+	externalID, token, err := utils.ValidateExternalID(c)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, err.Error())
+		return
+	}
+
+	var req dto.PsreRekeyDocumentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		message := utils.ResponseError(err.Error(), http.StatusBadRequest)
+		c.Data(http.StatusBadRequest, "application/json", message)
+		return
+	}
+	respBody, status, _ := h.clientDocumentSvc.CreateRekeyDocument(token, externalID, req)
+	c.Data(status, "application/json", respBody)
+}
+
 func (h *PsreClientDocumentHandler) UploadBulk(c *gin.Context) {
 	authData, _ := c.Get("authData")
 	token := c.Request.Header.Get("Authorization")

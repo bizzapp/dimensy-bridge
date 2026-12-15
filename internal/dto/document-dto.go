@@ -11,6 +11,18 @@ type PsreDocumentSingleFileRequest struct {
 	UserID      string `json:"userId" binding:"required"`
 }
 
+// PsreRekeyDocumentRequest creates the re-key statement document of a certificate in PSrE
+type PsreRekeyDocumentRequest struct {
+	CertificateID string `json:"certificateId" binding:"required"`
+	UserID        string `json:"userId" binding:"required"`
+	CompanyID     string `json:"companyId,omitempty"`
+	// Re-key callbacks (verification result, new certificate), sent by PSrE to the client directly
+	CallbackURL string `json:"callbackUrl" binding:"required,url"`
+	// Sign / stamp callbacks of the document, forwarded by the bridge like uploaded documents
+	DocumentCallbackURL string `json:"documentCallbackUrl" binding:"required,url"`
+	RequiresApproval    *bool  `json:"requiresApproval" binding:"required"`
+}
+
 // PsreDocumentBulkFileRequest untuk upload multiple documents
 
 type PsreDocumentBulkFileRequest struct {

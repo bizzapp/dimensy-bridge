@@ -67,10 +67,13 @@ type CertificateActiveResponseData struct {
 	CompanyID          *string    `json:"companyId"`
 }
 
+// RekeyCertificateDto issues the new certificate of a re-key: certificateRekeyId (re-key document
+// created and verified by PSrE), or documentId + certificateId + callbackUrl (legacy)
 type RekeyCertificateDto struct {
-	DocumentID    string `json:"documentId" binding:"required"`
-	CertificateID string `json:"certificateId" binding:"required"`
-	CallbackURL   string `json:"callbackUrl" binding:"required,url"`
+	CertificateRekeyID string `json:"certificateRekeyId,omitempty"`
+	DocumentID         string `json:"documentId,omitempty" binding:"required_without=CertificateRekeyID"`
+	CertificateID      string `json:"certificateId,omitempty" binding:"required_without=CertificateRekeyID"`
+	CallbackURL        string `json:"callbackUrl,omitempty" binding:"required_without=CertificateRekeyID,omitempty,url"`
 }
 
 // RejectRekeyCertificateDto records a re-key rejected by admin RA / document verification (no new certificate is issued)

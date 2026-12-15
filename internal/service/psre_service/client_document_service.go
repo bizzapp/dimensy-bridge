@@ -21,6 +21,7 @@ import (
 
 type ClientDocumentService interface {
 	UploadSingle(token, externalID string, dto dto.PsreDocumentSingleFileRequest) ([]byte, int, error)
+	CreateRekeyDocument(token, externalID string, dto dto.PsreRekeyDocumentRequest) ([]byte, int, error)
 	UploadBulk(token, externalID string, dto dto.PsreDocumentBulkFileRequest) ([]byte, int, error)
 	Preview(token, externalID, documentID string) ([]byte, int, error)
 	RequestSign(token, externalID string, dto dto.PsreDocumentSignRequest) ([]byte, int, error)
@@ -170,6 +171,104 @@ func (s *clientDocumentService) UploadSingle(token, externalID string, req dto.P
 		}
 
 		clientDocument.ExternalID = &psreResp.DocumentID
+		if err := tx.Save(&clientDocument).Error; err != nil {
+			return fmt.Errorf("failed update external_id: %w", err)
+		}
+		return nil
+	})
+
+	if txErr != nil {
+		if respBody != nil {
+			return respBody, status, txErr
+		}
+		errJSON, _ := json.Marshal(map[string]any{"code": 400, "message": txErr.Error()})
+		return errJSON, http.StatusBadRequest, txErr
+	}
+
+	return respBody, status, nil
+}
+
+// CreateRekeyDocument creates the re-key statement document in PSrE (generated there, no upload) and
+// records it like an uploaded single document, so it can be signed / stamped through the bridge.
+func (s *clientDocumentService) CreateRekeyDocument(token, externalID string, req dto.PsreRekeyDocumentRequest) ([]byte, int, error) {
+	client, err := s.clientPsreSvc.GetByExternalID(externalID)
+	if err != nil {
+		return nil, http.StatusBadRequest, fmt.Errorf("failed get client psre: %w", err)
+	}
+
+	var (
+		respBody []byte
+		status   int
+	)
+
+	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+		_, err := utils.NewQuotaUtils().UseQuota(tx, dto.UseQuotaClientRequest{
+			MasterProductID: seeder.ID_PRODUCT_DOCUMENT_UPLOAD_COUNT_LIMIT,
+			ClientID:        client.ID,
+			Quantity:        1,
+		})
+		if err != nil {
+			respBody = utils.ResponseError(fmt.Sprintf("Failed to use quota: %v", err), 400)
+			status = 400
+			return fmt.Errorf("failed to use quota: %w", err)
+		}
+
+		totalParticipants := 1
+		callbackURL := os.Getenv("APP_URL_WEBHOOK_NOTIFICATION")
+		clientDocument := &model.ClientDocument{
+			ClientID:          client.ID,
+			FileName:          "re-key.pdf",
+			Type:              "SINGLE",
+			Status:            model.DOCUMENT_STATUS_PENDING,
+			TotalParticipants: &totalParticipants,
+			CallbackURL:       &callbackURL,
+			ClientCallbackURL: &req.DocumentCallbackURL,
+		}
+		if err := tx.Create(&clientDocument).Error; err != nil {
+			return fmt.Errorf("failed create client document: %w", err)
+		}
+
+		psreReq := req
+		psreReq.DocumentCallbackURL = callbackURL
+		data, st, err := utils.PsreRequest("POST", "/document/rekey", psreReq, token, nil)
+		respBody, status = data, st
+		if err != nil {
+			return fmt.Errorf("failed call psre api: %w", err)
+		}
+		if status >= 400 {
+			return fmt.Errorf("psre api error: %s", string(data))
+		}
+
+		var psreResp struct {
+			Code       int    `json:"code"`
+			Message    string `json:"message"`
+			DocumentID string `json:"documentId"`
+			FileName   string `json:"fileName"`
+			FileSize   int64  `json:"fileSize"`
+		}
+		if err := json.Unmarshal(data, &psreResp); err != nil {
+			return errors.New("invalid psre response format")
+		}
+		if psreResp.Code != 0 || psreResp.DocumentID == "" {
+			return fmt.Errorf("psre create rekey document failed: %s", psreResp.Message)
+		}
+
+		fileSizeKB := psreResp.FileSize / 1024
+		if _, err := utils.NewQuotaUtils().UseQuota(tx, dto.UseQuotaClientRequest{
+			MasterProductID: seeder.ID_PRODUCT_DOCUMENT_STORAGE_KB,
+			ClientID:        client.ID,
+			Quantity:        fileSizeKB,
+		}); err != nil {
+			respBody = utils.ResponseError(fmt.Sprintf("Failed to use quota: %v", err), 400)
+			status = 400
+			return fmt.Errorf("failed to use quota: %w", err)
+		}
+
+		clientDocument.ExternalID = &psreResp.DocumentID
+		clientDocument.FileSizeKB = &fileSizeKB
+		if psreResp.FileName != "" {
+			clientDocument.FileName = psreResp.FileName
+		}
 		if err := tx.Save(&clientDocument).Error; err != nil {
 			return fmt.Errorf("failed update external_id: %w", err)
 		}
