@@ -1,0 +1,36 @@
+name: SonarQube Analysis
+
+on:
+  push:
+    branches: [main, development]
+  workflow_dispatch:
+
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sonarqube:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tentukan project key
+        id: key
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            "main") echo "value=dimensy-bridge-main" >> "$GITHUB_OUTPUT" ;;
+            "development") echo "value=dimensy-bridge-development" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Branch ${GITHUB_REF_NAME} tidak dianalisis"; exit 1 ;;
+          esac
+
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.projectKey=${{ steps.key.outputs.value }}
